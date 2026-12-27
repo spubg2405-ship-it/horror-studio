@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import time
 import random
@@ -32,36 +33,56 @@ def ask_topic_only():
     root.destroy()
     return topic.strip() if topic else None
 
-def generate_script(topic, num_scenes, out_dir):
-    prompt = f"""
-Create a viral YouTube Analog Horror 'Survive 7 Nights / 7 Rules' video script about: "{topic}".
-Split the story into EXACTLY {num_scenes} short scenes (each scene 5-8 seconds of narration).
-Structure:
-- Eerie intro warning (Night 1 starts)
-- 7 terrifying, escalating midnight rules (Rule #1 to Rule #7) across Nights 1 to 7, where Rule #7 is the deadliest.
-- Suspenseful cliffhanger ending.
+def build_fallback_scenes(topic, num_scenes=40):
+    base_rules = [
+        ("NIGHT 1 | 00:00 AM", f"Warning regarding {topic}. Once midnight strikes, you must survive all seven nights by following every rule without hesitation.", "dark suburban house exterior at midnight, eerie fog, dim streetlight, 2D horror vector art"),
+        ("RULE #1 | LOCK ALL DOORS", "Rule number one. Check every door and window before 12:15 AM. If a lock feels warm to the touch, do not open it.", "close up of heavy wooden front door with brass deadbolt in dark hallway, creepy shadow under door"),
+        ("NIGHT 2 | 01:30 AM", "Night two begins. The house grows unnaturally quiet. Even the ticking of the hallway clock seems to slow down.", "long empty dark corridor with antique grandfather clock at 1:30 AM, moonlight through window"),
+        ("RULE #2 | IGNORE THE WHISPERS", "Rule number two. If you hear someone calling your name in a familiar voice from the hallway, stay inside your room and do not answer.", "closed bedroom door from inside dark room, faint eerie silhouette standing outside frosted glass"),
+        ("NIGHT 3 | 02:15 AM", "Night three. Shadows in the corners of the ceiling appear deeper than usual, stretching toward your bed.", "dark bedroom ceiling corner with unsettling elongated shadow figure, dim nightlight"),
+        ("RULE #3 | DO NOT LOOK OUTSIDE", "Rule number three. If something taps three times on your bedroom glass, keep the curtains closed. Never make eye contact.", "closed heavy window curtains at night with eerie pale handprint pressed against glass outside"),
+        ("NIGHT 4 | 03:00 AM", "Night four, the witching hour. Static begins bleeding through every unplugged screen in the house.", "old CRT television glowing with static in pitch dark living room, creepy face faintly visible in static"),
+        ("RULE #4 | HIDE UNDER COVER", "Rule number four. If footsteps stop right beside your bed, close your eyes immediately and pretend to be fast asleep.", "person hiding under blanket in dark bed while tall shadowy figure stands beside bedframe"),
+        ("NIGHT 5 | 03:45 AM", "Night five. The air turns freezing cold. Your breath becomes visible in the dim red glow of the hallway.", "frost forming on dark indoor window glass, eerie red emergency light glowing down hallway"),
+        ("RULE #5 | COUNT TO TEN SLOWLY", "Rule number five. If the lights flicker twice, close your eyes and count to ten. If you hear another voice counting with you, start over.", "flickering overhead hallway bulb casting harsh shadows on peeling wallpaper"),
+        ("NIGHT 6 | 04:20 AM", "Night six. They know you have survived this far, and they are no longer trying to sound human.", "distorted tall silhouette standing at the bottom of dark wooden staircase looking up"),
+        ("RULE #6 | STAY IN THE LIGHT", "Rule number six. Keep a single flashlight within reach. If its beam turns red, drop it and run to the nearest closet.", "beam of flashlight illuminating dark basement stairs with glowing eyes in the darkness"),
+        ("NIGHT 7 | 05:00 AM", "The final night. One hour remains until sunrise. Every rule you learned tonight will be tested at once.", "digital bedside clock reading 05:00 AM in glowing red numbers in pitch black room"),
+        ("RULE #7 | SURVIVE UNTIL 06:00", "Rule number seven, the final rule. No matter what bangs on your door before six AM, never unlock it until sunlight hits the floor.", "bedroom door bending slightly inward from unseen force while faint dawn light creeps under door")
+    ]
+    scenes = []
+    for i in range(num_scenes):
+        item = base_rules[i % len(base_rules)]
+        scenes.append({
+            "scene": i + 1,
+            "overlay": item[0],
+            "narration": item[1],
+            "visual": item[2]
+        })
+    return scenes
 
-Return ONLY a valid JSON array of {num_scenes} objects, NO markdown, NO extra text:
-[
-  {{
-    "scene": 1,
-    "overlay": "NIGHT 1 | 00:14 AM",
-    "narration": "Creepy calm narrator line with dramatic pauses...",
-    "visual": "Detailed 2D dark vector horror scene description in English"
-  }}
-]
-"""
-    url = "https://pollinations.ai"
-    payload = {
-        "messages": [{"role": "user", "content": prompt}],
-        "model": "openai",
-        "jsonMode": True
-    }
-    resp = requests.post(url, json=payload, timeout=120)
-    raw = resp.text.strip()
-    if "```" in raw:
-        raw = raw.split("```")[1].replace("json", "", 1).strip()
-    scenes = json.loads(raw)
+def generate_script(topic, num_scenes, out_dir):
+    prompt = (
+        f'Create a viral YouTube Analog Horror "Survive 7 Nights / 7 Rules" script about "{topic}" '
+        f'with {num_scenes} short scenes. Return ONLY a JSON array: '
+        f'[{{"scene":1,"overlay":"NIGHT 1 | 00:14 AM","narration":"...","visual":"..."}}]'
+    )
+    scenes = None
+    try:
+        encoded = urllib.parse.quote(prompt)
+        resp = requests.get(f"https://pollinations.ai{encoded}?json=true", timeout=60)
+        raw = resp.text.strip()
+        match = re.search(r'\[.*\]', raw, re.DOTALL)
+        if match:
+            parsed = json.loads(match.group(0))
+            if isinstance(parsed, list) and len(parsed) >= 5:
+                scenes = parsed
+    except Exception:
+        scenes = None
+
+    if not scenes:
+        scenes = build_fallback_scenes(topic, num_scenes)
+
     with open(os.path.join(out_dir, "script.json"), "w", encoding="utf-8") as f:
         json.dump(scenes, f, ensure_ascii=False, indent=2)
     return scenes
@@ -74,14 +95,14 @@ def download_image(visual_prompt, idx, out_dir):
     url = f"https://pollinations.ai{encoded}?width=1280&height=720&nologo=true&seed={seed}"
     for _ in range(3):
         try:
-            r = requests.get(url, timeout=60)
+            r = requests.get(url, timeout=60, headers={"User-Agent": "Mozilla/5.0"})
             if r.status_code == 200 and len(r.content) > 5000:
                 with open(img_path, "wb") as f:
                     f.write(r.content)
                 return img_path
         except Exception:
             time.sleep(2)
-    Image.new("RGB", (1280, 720), (10, 10, 15)).save(img_path)
+    Image.new("RGB", (1280, 720), (12, 12, 18)).save(img_path)
     return img_path
 
 async def make_tts(text, idx, out_dir, voice="en-US-ChristopherNeural"):
