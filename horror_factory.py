@@ -170,4 +170,4 @@ def create_viral_thumbnail(scene_img_path, out_dir):
 class MiniHorrorApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Horror Studio — 2D Cartoon Horror")
+        self.root.title("Horror Studio - 2D Cartoon Horror")
