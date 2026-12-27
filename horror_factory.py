@@ -1,5 +1,4 @@
 import os
-import re
 import sys
 import json
 import time
@@ -49,8 +48,7 @@ def build_fallback_scenes(topic, num_scenes=40):
     scenes = list()
     total_base = len(base_rules)
     for i in range(num_scenes):
-        item = base_rules[i % total_base]
-        ov, nar, vis = item
+        ov, nar, vis = base_rules[i % total_base]
         scenes.append({
             "scene": i + 1,
             "overlay": ov,
@@ -70,8 +68,8 @@ def generate_script(topic, num_scenes, out_dir):
         api_url = "https://pollinations.ai" + encoded + "?json=true"
         resp = requests.get(api_url, timeout=60)
         raw = resp.text.strip()
-        start_idx = raw.find("[")
-        end_idx = raw.rfind("]")
+        start_idx = raw.find(chr(91))
+        end_idx = raw.rfind(chr(93))
         if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
             parsed = json.loads(raw[start_idx:end_idx + 1])
             if isinstance(parsed, list) and len(parsed) >= 5:
@@ -171,3 +169,6 @@ def create_viral_thumbnail(scene_img_path, out_dir):
 class MiniHorrorApp:
     def __init__(self, root):
         self.root = root
+        self.root.title("Horror Studio - 2D Cartoon Horror")
+        self.root.geometry("520x400")
+        self.root.resizable(False, False)
