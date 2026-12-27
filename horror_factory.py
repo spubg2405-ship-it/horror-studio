@@ -30,7 +30,7 @@ STYLE_PROMPT = (
 )
 
 def build_fallback_scenes(topic, num_scenes=40):
-    base_rules = [
+    base_rules = (
         ("SURVIVE 7 NIGHTS", f"Warning regarding {topic}. Once midnight strikes, you must survive all seven nights by following every rule.", "2D cartoon horror illustration, terrified boy hiding under bed covers in greyscale while three shadowy family silhouettes with glowing red eyes and sharp teeth peek through bedroom doorway"),
         ("RULE #1: LOCK ALL DOORS", "Rule number one. Lock every door before midnight. If the handle turns slowly, do not make a sound.", "2D cartoon horror art, dark hallway door slightly open with tall black shadow monster having glowing red eyes and wide sharp-toothed grin"),
         ("NIGHT 2 | 01:30 AM", "Night two begins. The house goes dead silent. Something is standing just outside your room.", "2D cartoon creepypasta art, long dark corridor at night with elongated black creature with cone head sitting in chair under flickering green fluorescent light"),
@@ -45,24 +45,24 @@ def build_fallback_scenes(topic, num_scenes=40):
         ("RULE #6: STAY IN THE DARK", "Rule number six. Do not turn on the bedroom light until the clock hits six AM.", "2D cartoon horror art, hand reaching toward light switch in pitch black room while shadowy clawed hand reaches from darkness"),
         ("NIGHT 7 | 05:00 AM", "The final night. One hour remains until sunrise. Every creature in the house is outside your door.", "2D cartoon horror illustration, wooden bedroom door shaking with multiple pairs of glowing red eyes and sharp teeth peeking through cracks"),
         ("RULE #7: SURVIVE UNTIL 6 AM", "Rule number seven, the final rule. Never open the door until sunlight hits your floor.", "2D cartoon horror art, dark bedroom door with bright warm morning sunlight shining through keyhole while black shadows retreat")
-    ]
-    scenes = []
+    )
+    scenes = list()
+    total_base = len(base_rules)
     for i in range(num_scenes):
-        item = base_rules[i % len(base_rules)]
+        item = base_rules[i % total_base]
+        ov, nar, vis = item
         scenes.append({
             "scene": i + 1,
-            "overlay": item[0],
-            "narration": item[1],
-            "visual": item[2]
+            "overlay": ov,
+            "narration": nar,
+            "visual": vis
         })
     return scenes
 
 def generate_script(topic, num_scenes, out_dir):
     prompt = (
         f'Create a viral YouTube 2D Cartoon Horror "Survive 7 Nights / 7 Rules" script about "{topic}" '
-        f'with {num_scenes} short scenes. Visuals must describe 2D cartoon horror illustrations (bold black outlines, '
-        f'dark shadows, glowing red eyes, creepy sharp teeth). Return ONLY a JSON array: '
-        f'[{{"scene":1,"overlay":"DON\'T OPEN","narration":"...","visual":"..."}}]'
+        f'with {num_scenes} short scenes. Return ONLY a JSON array of objects with keys: scene, overlay, narration, visual.'
     )
     scenes = None
     try:
@@ -70,9 +70,10 @@ def generate_script(topic, num_scenes, out_dir):
         api_url = "https://pollinations.ai" + encoded + "?json=true"
         resp = requests.get(api_url, timeout=60)
         raw = resp.text.strip()
-        match = re.search(r'\[.*\]', raw, re.DOTALL)
-        if match:
-            parsed = json.loads(match.group(0))
+        start_idx = raw.find("[")
+        end_idx = raw.rfind("]")
+        if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
+            parsed = json.loads(raw[start_idx:end_idx + 1])
             if isinstance(parsed, list) and len(parsed) >= 5:
                 scenes = parsed
     except Exception:
@@ -131,14 +132,14 @@ def apply_comic_horror_overlay(img_path, overlay_text, scene_num, out_dir):
 
     if overlay_text:
         text = overlay_text.upper()
-        bbox = draw.textbbox((0, 0), text, font=font_big)
-        tw = bbox[2] - bbox[0]
+        x0, y0, x1, y1 = draw.textbbox((0, 0), text, font=font_big)
+        tw = x1 - x0
         x = (1280 - tw) // 2
         y = 620
         for dx in (-3, -2, 0, 2, 3):
             for dy in (-3, -2, 0, 2, 3):
                 draw.text((x + dx, y + dy), text, fill=(0, 0, 0), font=font_big)
-        color = (255, 45, 45) if "RULE" in text or "DON'T" in text else (255, 255, 255)
+        color = (255, 45, 45) if ("RULE" in text or "DON'T" in text) else (255, 255, 255)
         draw.text((x, y), text, fill=color, font=font_big)
 
     out_path = os.path.join(out_dir, f"frame_{scene_num:03d}.png")
@@ -161,13 +162,12 @@ def create_viral_thumbnail(scene_img_path, out_dir):
     draw.text((55, 75), "DON'T", fill=(255, 255, 255), font=font_huge)
     draw.text((55, 215), "OPEN", fill=(15, 15, 15), font=font_huge)
 
-    draw.line([(160, 420), (320, 520), (540, 460)], fill=(0, 0, 0), width=26)
-    draw.line([(160, 420), (320, 520), (540, 460)], fill=(255, 255, 255), width=14)
-    draw.polygon([(565, 452), (510, 425), (522, 495)], fill=(255, 255, 255), outline=(0, 0, 0))
+    draw.line(((160, 420), (320, 520), (540, 460)), fill=(0, 0, 0), width=26)
+    draw.line(((160, 420), (320, 520), (540, 460)), fill=(255, 255, 255), width=14)
+    draw.polygon(((565, 452), (510, 425), (522, 495)), fill=(255, 255, 255), outline=(0, 0, 0))
 
     thumb.save(os.path.join(out_dir, "THUMBNAIL.png"))
 
 class MiniHorrorApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Horror Studio - 2D Cartoon Horror")
