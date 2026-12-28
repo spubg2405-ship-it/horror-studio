@@ -12,7 +12,6 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import requests
 import edge_tts
-import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageEnhance
 from moviepy import ImageClip, AudioFileClip, concatenate_videoclips
 
@@ -34,15 +33,6 @@ RULES = (
     ("NIGHT 7 | 05:00 AM", "The final night. One hour remains until sunrise. Every creature is outside your door.", "wooden bedroom door shaking with multiple pairs of glowing red eyes peeking through cracks"),
     ("RULE #7: SURVIVE 6 AM", "Rule number seven, the final rule. Never open the door until sunlight hits your floor.", "dark bedroom door with bright warm morning sunlight shining through keyhole while black shadows retreat")
 )
-
-def make_scenes(topic, count=40):
-    out = list()
-    for i in range(count):
-        ov, nar, vis = RULES[i % len(RULES)]
-        if i == 0:
-            nar = f"Warning regarding {topic}. " + nar
-        out.append({"overlay": ov, "narration": nar, "visual": vis})
-    return out
 
 def get_img(prompt, idx, folder):
     path = os.path.join(folder, f"scene_{idx:03d}.png")
@@ -178,3 +168,10 @@ class App:
         self.t0 = time.time()
         self.run = True
         self.tick()
+        threading.Thread(target=self.work, args=(t,), daemon=True).start()
+
+    def work(self, topic):
+        base = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.getcwd()
+        folder = os.path.join(base, "VIDEOS", "Horror_" + datetime.now().strftime("%Y%m%d_%H%M%S"))
+        os.makedirs(folder, exist_ok=True)
+        self.folder = folder
