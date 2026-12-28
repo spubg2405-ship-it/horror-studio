@@ -19,7 +19,7 @@ jobs:
           pip install pyinstaller requests edge-tts pillow numpy moviepy
       - name: Build EXE
         run: |
-          pyinstaller --onefile --noconsole --name HorrorStudio horror_factory.py
+          pyinstaller --onefile --name HorrorStudio horror_factory.py
       - uses: actions/upload-artifact@v4
         with:
           name: HorrorStudio-EXE
